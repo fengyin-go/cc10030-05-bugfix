@@ -46,9 +46,14 @@ class VoyageService(BaseModuleService):
 
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        values: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         # 标记完成时触发舱单待签发
-        result, msg = super().run_action(entry_id, action)
+        result, msg = super().run_action(entry_id, action, values)
         if result is not None and action == "标记完成":
             from app.services.cross_module import voyage_complete_triggers_manifest
             from app.store import store

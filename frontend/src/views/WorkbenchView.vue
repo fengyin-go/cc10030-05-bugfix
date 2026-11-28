@@ -51,7 +51,7 @@
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
-              v-for="action in meta.actions"
+              v-for="action in actionsFor(row)"
               :key="action"
               class="link"
               type="button"
@@ -70,10 +70,30 @@
       </tbody>
     </table>
 
+    <div v-if="pendingAction" class="modal-backdrop" data-testid="action-modal">
+      <form class="modal" @submit.prevent="submitAction">
+        <h3>{{ pendingAction.action }}：{{ meta.entity }} #{{ pendingAction.row.id }}</h3>
+        <p class="page-desc">{{ pendingAction.hint }}</p>
+        <label v-for="field in pendingAction.fields" :key="field" class="create-field">
+          <span>{{ field }}</span>
+          <input
+            v-model="pendingAction.values[field]"
+            :data-testid="`action-input-${field}`"
+            :placeholder="field"
+            required
+          />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="pendingAction = null">取消</button>
+          <button class="btn primary" data-testid="submit-action" type="submit">确认{{ pendingAction.action }}</button>
+        </div>
+      </form>
+    </div>
+
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
-        <label v-for="field in meta.fields" :key="field" class="create-field">
+        <label v-for="field in createFields" :key="field" class="create-field">
           <span>{{ field }}</span>
           <input v-model="createValues[field]" :data-testid="`create-${field}`" required />
         </label>
@@ -88,6 +108,7 @@
 
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
+      <span v-if="actionMessage" class="ok-text">{{ actionMessage }}</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
   </section>
@@ -113,8 +134,18 @@ const errorMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
+type PendingAction = {
+  action: string
+  row: EntryRow
+  fields: string[]
+  hint: string
+  values: Record<string, string>
+}
+const pendingAction = ref<PendingAction | null>(null)
+const actionMessage = ref('')
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const createFields = meta.createFields ?? meta.fields
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -144,6 +175,18 @@ async function exportRows() {
   }
 }
 
+/** 需要现场事实的动作走输入框；其余动作直接提交。 */
+function actionsFor(row: EntryRow): string[] {
+  return meta.actions.filter((action) => {
+    // 挂靠已经确认过就不再重复「确认挂靠」，只能更正到港
+    if (action === "确认挂靠" && ["已确认", "已离港"].includes(String(row.status))) return false
+    if (action === "更正到港" && !["已确认", "已离港"].includes(String(row.status))) return false
+    if (action === "办理放行" && String(row.status) !== "审核通过") return false
+    if (action === "放入放行收件栏" && ["已失效"].includes(String(row.status))) return false
+    return true
+  })
+}
+
 function openCreate() {
   createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
   errorMessage.value = ''
@@ -165,14 +208,46 @@ async function submitCreate() {
   }
 }
 
-async function runAction(action: string, row: EntryRow) {
+function runAction(action: string, row: EntryRow) {
+  errorMessage.value = ''
+  const input = meta.actionInputs?.[action]
+  if (input) {
+    pendingAction.value = {
+      action,
+      row,
+      fields: input.fields,
+      hint: input.hint ?? '',
+      values: Object.fromEntries(input.fields.map((field) => [field, ''])),
+    }
+    return
+  }
+  void submitActionRequest(action, row, {})
+}
+
+async function submitAction() {
+  if (!pendingAction.value) return
+  const { action, row, values } = pendingAction.value
+  await submitActionRequest(action, row, values, true)
+}
+
+async function submitActionRequest(
+  action: string,
+  row: EntryRow,
+  values: Record<string, string>,
+  fromModal = false,
+) {
   errorMessage.value = ''
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(meta.key, Number(row.id), action, values)
     if (!result.ok) throw new Error(result.message)
+    actionMessage.value = result.message
+    pendingAction.value = null
     await reload()
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '操作失败'
+    const text = error instanceof Error ? error.message : '操作失败'
+    errorMessage.value = text
+    // 被拒绝时保留输入框，便于按提示补报后重试
+    if (!fromModal) pendingAction.value = null
   }
 }
 

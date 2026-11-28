@@ -59,7 +59,17 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        values: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
+        """执行状态动作。
+
+        ``values`` 用于携带动作依赖的业务事实（如更正后的实际到港），
+        默认动作不需要它；基类保留该参数，领域服务按需读取。
+        """
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"

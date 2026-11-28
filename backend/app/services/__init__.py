@@ -22,6 +22,9 @@ from app.services.maintenance import MaintenanceService
 from app.services.crew_cert import CrewCertService
 from app.services.dispatch_note import DispatchNoteService
 from app.services.tariff import TariffService
+from app.services.port_receipt import PortReceiptService
+from app.services.release_inbox import ReleaseInboxService
+from app.services.release_audit import ReleaseAuditService
 
 SERVICES: dict[str, BaseModuleService] = {
     "vessel": VesselService(),
@@ -44,6 +47,9 @@ SERVICES: dict[str, BaseModuleService] = {
     "crew_cert": CrewCertService(),
     "dispatch_note": DispatchNoteService(),
     "tariff": TariffService(),
+    "port_receipt": PortReceiptService(),
+    "release_inbox": ReleaseInboxService(),
+    "release_audit": ReleaseAuditService(),
 }
 
 

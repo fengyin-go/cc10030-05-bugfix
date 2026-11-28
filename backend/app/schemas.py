@@ -29,3 +29,6 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 需要携带业务事实的动作（例如「更正到港」补报 09:30）把值放在这里，
+    # 由领域服务自行解释，路由层不做业务判断。
+    values: dict[str, Any] = Field(default_factory=dict)

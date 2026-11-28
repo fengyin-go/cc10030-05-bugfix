@@ -18,6 +18,10 @@ export type ModuleMeta = {
   actions: string[]
   actionTargets: Record<string, string>
   metrics: string[]
+  /** 登记表单只展示可录入字段；缺省时用 fields。 */
+  createFields?: string[]
+  /** 需要现场补录业务事实的动作，例如「更正到港」要填新的实际到港。 */
+  actionInputs?: Record<string, { fields: string[]; hint?: string }>
 }
 
 export type PageResult = {
